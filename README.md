@@ -142,8 +142,7 @@ Results are saved in the `results/` directory, including:
 
 ## 8. Reproducibility
 
-All random processes use fixed seeds.
-Running with the same seed produces identical results.
+Use the configured random seed, input instance, and dependency versions when reproducing an experiment. Compare IGD values as recorded for each instance and its own reference front.
 
 ---
 
