@@ -8,6 +8,17 @@ with **no change to the underlying optimization logic**.
 
 ---
 
+[Run the Python implementation](#6-running-the-code) · [Benchmark summary](results/IGD/igd_vs_matlab_all_instances.csv)
+
+## Experiment results
+
+The repository includes 21 runs for each of six instances. The summary reports the best, mean and standard deviation of inverted generational distance (IGD) per instance. Lower IGD indicates closer agreement with the reference front used for that instance.
+
+[IGD summary](results/IGD/igd_vs_matlab_all_instances.csv) · [All Pareto plots](results/pareto_plots)
+
+![Pareto plot for instance 1](results/pareto_plots/instance_1_pareto.png)
+
+
 ## 1. Problem Overview
 
 The problem considers:
@@ -82,14 +93,11 @@ src/
 ### Requirements
 
 - Python 3.9+
-- numpy
-- scipy
-- matplotlib
 
-### Install dependencies
+Install all dependencies used by the runner and analysis scripts from the repository root:
 
-```
-pip install numpy scipy matplotlib
+```bash
+python -m pip install -r requirements.txt
 ```
 
 ---
