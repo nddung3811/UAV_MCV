@@ -2,16 +2,9 @@ from __future__ import annotations
 import os
 import numpy as np
 import pandas as pd
-from scipy.spatial.distance import cdist
-from src.analysis.export_csv import export_instance
+from src.analysis.metrics import igd, summarize_igd
 from src.analysis.pareto import get_non_dominated_indices
 
-
-def igd(pop_obj: np.ndarray, pf: np.ndarray) -> float:
-    if pop_obj.size == 0 or pf.size == 0:
-        return float("inf")
-    D = cdist(pf, pop_obj)
-    return float(D.min(axis=1).mean())
 
 
 def export_igd(instance_id: int, results_root="results"):
@@ -49,12 +42,13 @@ def export_igd(instance_id: int, results_root="results"):
     df_run = pd.DataFrame(rows)
     df_run.to_csv(os.path.join(inst_dir, "igd_per_run.csv"), index=False)
 
+    best, mean, std, count = summarize_igd(df_run["igd"].to_numpy())
     summary = {
         "instance": instance_id,
-        "best_igd": df_run["igd"].min(),
-        "mean_igd": df_run["igd"].mean(),
-        "std_igd": df_run["igd"].std(),
-        "num_runs": len(df_run),
+        "best_igd": best,
+        "mean_igd": mean,
+        "std_igd": std,
+        "num_runs": count,
     }
 
     pd.DataFrame([summary]).to_csv(

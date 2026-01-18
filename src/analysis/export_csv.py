@@ -1,6 +1,6 @@
 from __future__ import annotations
 import os
-import numpy as np
+from src.analysis.runs import load_runs
 import pandas as pd
 
 
@@ -13,18 +13,8 @@ def export_instance(instance_id: int, results_root="results"):
 
     rows = []
 
-    for fname in sorted(os.listdir(inst_dir)):
-        if not fname.endswith(".npz"):
-            continue
-
-        seed = int(fname.split("_")[1].split(".")[0])
-        path = os.path.join(inst_dir, fname)
-        data = np.load(path)
-
-        if "pareto_obj" not in data:
-            continue
-
-        objs = data["pareto_obj"]
+    for fname, objs in load_runs(inst_dir):
+        seed = int(fname.removeprefix("run_").removesuffix(".npz"))
         for i, (cost, tw) in enumerate(objs):
             rows.append({
                 "instance": instance_id,

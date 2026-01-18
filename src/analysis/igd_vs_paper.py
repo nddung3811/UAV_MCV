@@ -1,23 +1,10 @@
 from __future__ import annotations
 import os
 import numpy as np
-from scipy.spatial.distance import cdist
+from src.analysis.metrics import igd, summarize_igd
 from scipy.io import loadmat
+from src.analysis.runs import load_runs
 
-
-def igd(pop_obj: np.ndarray, pf: np.ndarray) -> float:
-    """
-    IGD kiểu PlatEMO:
-      Distance = min(pdist2(PF,PopObj),[],2);
-      Score    = mean(Distance);
-    pf:  (K, M)  - PF_ref đã normalize
-    pop_obj: (N, M) - front của thuật toán đã normalize
-    """
-    if pop_obj.size == 0 or pf.size == 0:
-        return float("inf")
-    D = cdist(pf, pop_obj)
-    dmin = D.min(axis=1)
-    return float(dmin.mean())
 
 
 def load_matlab_refs(tpf_path: str, norm_path: str):
@@ -46,21 +33,8 @@ def load_my_runs(result_root: str, inst_id: int):
     Mỗi file có 'pareto_obj' (K,2) = [cost, TW_violation].
     """
     inst_dir = os.path.join(result_root, f"instance_{inst_id}")
-    if not os.path.isdir(inst_dir):
-        return []
-
-    runs = []
-    files = []
-    for fname in sorted(os.listdir(inst_dir)):
-        if not fname.endswith(".npz"):
-            continue
-        path = os.path.join(inst_dir, fname)
-        data = np.load(path)
-        if "pareto_obj" not in data:
-            continue
-        runs.append(np.asarray(data["pareto_obj"], dtype=float))
-        files.append(fname)
-    return runs, files
+    entries = load_runs(inst_dir)
+    return [values for _, values in entries], [name for name, _ in entries]
 
 
 def main():
@@ -104,9 +78,7 @@ def main():
             print(f"    [Inst {inst}] {fname}: IGD = {val:.4f}")
 
         igd_arr = np.asarray(igd_vals, dtype=float)
-        best = float(igd_arr.min())
-        mean = float(igd_arr.mean())
-        std  = float(igd_arr.std())
+        best, mean, std, _ = summarize_igd(igd_arr)
 
         print(f"{inst:4d} | {best:9.4f} | {mean:9.4f} | {std:9.4f} | {len(igd_arr)}")
 

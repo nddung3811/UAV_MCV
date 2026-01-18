@@ -1,39 +1,15 @@
 from __future__ import annotations
 import os
 import numpy as np
-from scipy.spatial.distance import cdist
+from src.analysis.metrics import igd, summarize_igd
+from src.analysis.runs import load_runs
 from .pareto import get_non_dominated_indices
 
-
-def igd(pop_obj: np.ndarray, pf: np.ndarray) -> float:
-    """
-    IGD đúng kiểu PlatEMO:
-        Distance = min(pdist2(PF,PopObj),[],2);
-        Score    = mean(Distance);
-    Ở đây:
-        pf      ~ PF (reference front), shape (K, M)
-        pop_obj ~ PopObj (front của 1 run), shape (N, M)
-    """
-    if pop_obj.size == 0 or pf.size == 0:
-        return float("inf")
-    D = cdist(pf, pop_obj)      # (K, N)
-    dmin = D.min(axis=1)        # (K,)
-    return float(dmin.mean())
 
 
 def _load_runs(dir_path: str) -> list[np.ndarray]:
     """Đọc tất cả run_*.npz trong 1 thư mục instance."""
-    runs = []
-    if not os.path.isdir(dir_path):
-        return runs
-    for f in sorted(os.listdir(dir_path)):
-        if not f.endswith(".npz"):
-            continue
-        data = np.load(os.path.join(dir_path, f))
-        if "pareto_obj" not in data:
-            continue
-        runs.append(data["pareto_obj"].astype(float))
-    return runs
+    return [values for _, values in load_runs(dir_path)]
 
 
 def analyze_instance(dir_path: str):
@@ -60,14 +36,14 @@ def analyze_instance(dir_path: str):
     pf_ref = (pf_ref_raw - min1) / rng         # PF_ref chuẩn hoá
 
     igds = []
-    for f, pareto in zip(sorted(os.listdir(dir_path)), runs):
+    for f, pareto in load_runs(dir_path):
         pop_n = (pareto - min1) / rng          # front của run chuẩn hoá
         val = igd(pop_n, pf_ref)
         igds.append(val)
         print(f"    {f}: IGD = {val:.4f}")
 
     igds = np.asarray(igds, dtype=float)
-    return igds.min(), igds.mean(), igds.std(), len(igds)
+    return summarize_igd(igds)
 
 
 def main(base_dir: str = "results"):
