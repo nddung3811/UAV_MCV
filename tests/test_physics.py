@@ -12,8 +12,41 @@ class PhysicsTests(unittest.TestCase):
             np.array([5.0]),
             np.zeros(2),
             2.0,
+            start_policy="depot_at_zero",
         )
         self.assertEqual(violation, 3.0)
+
+    def test_prepositioned_policy_does_not_add_first_trip_deadline(self):
+        actual = _mcv_schedule_violation(
+            np.array([[10.0, 0.0]]),
+            np.array([2.0]),
+            np.array([5.0]),
+            np.zeros(2),
+            2.0,
+            start_policy="prepositioned",
+        )
+        self.assertEqual(actual, 0.0)
+
+    def test_start_policy_changes_only_initial_arrival_feasibility(self):
+        population = np.array([[1.0, 0.0, 0.5, 0.5, 5.0, 5.0]])
+        arguments = (
+            population,
+            np.array([2, 1, 2]),
+            2,
+            1,
+            np.array([[120.0, 0.0]]),
+            None,
+        )
+        legacy_obj, legacy_con, *_ = evaluate_objectives_constraints(
+            *arguments, depot=np.zeros(2), n_vehicle=1, mcv_start_policy="prepositioned"
+        )
+        strict_obj, strict_con, *_ = evaluate_objectives_constraints(
+            *arguments, depot=np.zeros(2), n_vehicle=1, mcv_start_policy="depot_at_zero"
+        )
+        np.testing.assert_array_equal(legacy_con, np.zeros((1, 3)))
+        np.testing.assert_array_equal(legacy_obj, strict_obj)
+        np.testing.assert_array_equal(legacy_con[:, :2], strict_con[:, :2])
+        self.assertGreater(strict_con[0, 2], 0)
 
     def test_travel_between_charges_uses_available_time(self):
         violation = _mcv_schedule_violation(

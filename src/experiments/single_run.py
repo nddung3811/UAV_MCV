@@ -26,6 +26,7 @@ def run_experiment(
     plots: bool = True,
     n_vehicle: int | None = None,
     depot=None,
+    mcv_start_policy: str | None = None,
 ) -> dict:
     pop_size = config.POP_SIZE if pop_size is None else pop_size
     generations = config.MAX_GEN if generations is None else generations
@@ -36,6 +37,9 @@ def run_experiment(
         instance,
         depot=config.START_POINT if depot is None else depot,
         n_vehicle=config.N_VEHICLE if n_vehicle is None else n_vehicle,
+        mcv_start_policy=config.MCV_START_POLICY
+        if mcv_start_policy is None
+        else mcv_start_policy,
     )
     result = optimize(problem, seed=seed, pop_size=pop_size, generations=generations)
     idx = select_solution(result)
@@ -51,6 +55,7 @@ def run_experiment(
         "population_size": pop_size,
         "generations": generations,
         "n_vehicle": problem.n_vehicle,
+        "mcv_start_policy": problem.mcv_start_policy,
         "depot": problem.depot.tolist(),
         "best_objective": obj_sel.tolist(),
         "selected_constraints": result.constraints[idx].tolist(),
@@ -89,6 +94,7 @@ def run_experiment(
             problem.time_windows,
             depot=problem.depot,
             n_vehicle=problem.n_vehicle,
+            mcv_start_policy=problem.mcv_start_policy,
         )
         plot_uav_route(
             problem.points,

@@ -9,7 +9,7 @@ are population 200 and 200 generations and take substantially longer. No
 full-budget paper experiments were run during this review.
 
 `--instance`, `--vehicles`, `--depot`, `--seed`, `--population`, `--generations`,
-`--output-dir` and `--no-plots` control one run. Depot and MCV count travel through
+`--mcv-start-policy`, `--output-dir` and `--no-plots` control one run. Depot and MCV count travel through
 the validated problem into the evaluator; they do not require global mutation.
 The solver uses a local NumPy generator. Use identical code, input SHA-256,
 settings and pinned dependencies to reproduce a run. Output summaries intentionally
@@ -38,8 +38,12 @@ measurements. Objectives are cost and accumulated deadline lateness. Lateness
 is an objective; it is not part of the hard feasibility flag.
 
 The three nonnegative constraint components represent low UAV battery, battery
-overcharge, and MCV travel-time deficits. The MCV component includes departure
-from the depot to its first charging appointment and travel between appointments.
+overcharge, and MCV travel-time deficits. The MCV component always checks travel between appointments. The default
+`prepositioned` convention allows positioning before the UAV horizon; first-trip
+travel still contributes to cost. The optional `depot_at_zero` convention also
+checks departure from the depot to the first appointment at time zero. The
+previous review imposed this stricter convention without verifying that it
+matched the legacy model. See [the investigation](FEASIBILITY_INVESTIGATION.md).
 An overlap is a time deficit even for two charges at the same location. There
 is no separate deadline for returning the MCV to the depot.
 
@@ -57,8 +61,9 @@ A very small search budget often returns such a fallback.
 - Fitness < 1 identifies the strength/density selection threshold, not physical
   feasibility. Final selection now uses the actual constraints.
 - Electricity cost includes charging duration only on assigned charging edges.
-- MCV timing now uses nonnegative travel-time deficits, including the initial
-  depot departure, instead of dividing distance by zero/negative time gaps.
+- MCV timing now uses nonnegative travel-time deficits instead of dividing
+  distance by zero/negative time gaps. Initial depot departure is controlled by
+  the explicit start policy rather than unconditionally added to the model.
   This changes the third constraint's units and the relative violation ranking.
 - Singleton fitness no longer indexes beyond its distance matrix.
 
@@ -88,7 +93,7 @@ failure, rather than silently scored as a feasible front.
 
 ## Review validation
 
-The 22-test unittest suite covers data boundaries, bounds, truncation, explicit
+The 30-test unittest suite covers data boundaries, bounds, truncation, explicit
 problem configuration, local RNG isolation, feasible/fallback selection,
 inactive charging costs, MCV scheduling edge cases, archive
 loading and metric/reporting consistency. Nine bounded runs across three
@@ -96,3 +101,10 @@ inputs and three seeds produced finite outputs but no feasible solutions at
 that tiny budget. A separate headless CLI run generated both route figures.
 All six archived IGD summaries were reproduced from 126 stored fronts; this
 checks reporting reproducibility, not the scientific validity of those fronts.
+
+Follow-up feasibility checks increased the budget and isolated the MCV start
+assumption. Under prepositioning, point3 and point4 succeeded at seeds 0, 7 and
+42 with 3 MCVs and 40 × 100. Point5 succeeded with 8 MCVs, seed 42 and 80 × 400.
+The repository retains feasible MOGA chromosomes with input hashes and settings
+for exact replay, and an optional SLSQP diagnostic with fixed assignments. This
+probe is not part of the default solver. See [the full comparison and commands](FEASIBILITY_INVESTIGATION.md).
