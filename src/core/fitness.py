@@ -28,6 +28,14 @@ def split_edges_by_uav(n_edges: int, n_uav: int) -> list[tuple[int, int]]:
 # Objective & constraint evaluation
 # =========================================================
 
+def _mcv_schedule_violation(points, starts, ends, depot, speed):
+    """Travel-time deficits, including departure from the depot and overlaps."""
+    first = max(float(np.linalg.norm(points[0] - depot)) / speed - starts[0], 0.0)
+    travel_time = np.linalg.norm(points[1:] - points[:-1], axis=1) / speed
+    available_time = starts[1:] - ends[:-1]
+    return float(first + np.maximum(travel_time - available_time, 0.0).sum())
+
+
 def evaluate_objectives_constraints(
     population: np.ndarray,
     route: np.ndarray,          # 1-based, depot = n_point + 1
@@ -35,15 +43,16 @@ def evaluate_objectives_constraints(
     pop_size: int,
     points: np.ndarray,         # (n_point, 2), without depot
     time_windows: np.ndarray | None,
+    *, n_vehicle: int | None = None, depot: np.ndarray | None = None,
 ):
     """
     Objective & constraint evaluation for UAV–MCV cooperation.
-    Number of UAVs is FIXED and defined in config.
+    Depot and MCV count are explicit; config defaults support legacy callers.
     """
 
     n_points = points.shape[0]
-    n_vehicle = int(config.N_VEHICLE)
-    depot = np.asarray(config.START_POINT, dtype=float)
+    n_vehicle = int(config.N_VEHICLE if n_vehicle is None else n_vehicle)
+    depot = np.asarray(config.START_POINT if depot is None else depot, dtype=float)
 
     # ---------------- Physical parameters ----------------
     uav_capacity = 200.0
@@ -208,14 +217,9 @@ def evaluate_objectives_constraints(
             )
             vehicle_times.append(dist / vehicle_speed)
 
-            if pts.shape[0] >= 2:
-                travel = np.linalg.norm(pts[1:] - pts[:-1], axis=1)
-                gap = t_start[1:] - t_end[:-1]
-                v_req = travel / gap
-                excess = v_req - vehicle_speed
-                vehicle_constraints[k - 1] = (
-                    np.sum(excess[excess > 0.0]) + np.sum(-v_req[v_req < 0.0])
-                )
+            vehicle_constraints[k - 1] = _mcv_schedule_violation(
+                pts, t_start, t_end, depot, vehicle_speed
+            )
 
             sorted_pts.extend(pts.tolist())
 
@@ -230,7 +234,7 @@ def evaluate_objectives_constraints(
 
         objectives[i, 0] = (
             np.sum(vehicle_times) * vehicle_energy
-            + np.sum(population[i, 2 * n_edges:3 * n_edges]) * charge_rate / efficiency
+            + np.sum(population[i, 2 * n_edges:3 * n_edges][population[i, :n_edges] != 0]) * charge_rate / efficiency
             + energy_delay * num_charges
         ) * electricity_price + vehicle_cost * len(used_vehicles)
 
@@ -328,6 +332,6 @@ def compute_fitness(
     dist = cdist(objectives, objectives)
     np.fill_diagonal(dist, np.inf)
     dist = np.sort(dist, axis=1)
-    density = 1.0 / (dist[:, int(np.sqrt(n))] + 2.0)
+    density = 1.0 / (dist[:, min(n - 1, int(np.sqrt(n)))] + 2.0)
 
     return raw_fitness + density
