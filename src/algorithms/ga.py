@@ -93,6 +93,7 @@ def genetic_operator(
         continuous_offspring = np.clip(continuous_offspring, lb, ub)
 
         mutation_mask = rng.random(continuous_offspring.shape) < (mutation_prob / max(num_gene2, 1))
+        mutation_mask &= ub > lb
         rand2 = rng.random(continuous_offspring.shape)
 
         mask_low = mutation_mask & (rand2 <= 0.5)
