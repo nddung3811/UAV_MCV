@@ -92,7 +92,7 @@ src/
 
 ### Requirements
 
-- Python 3.9+
+- Python 3.10+
 
 Install all dependencies used by the runner and analysis scripts from the repository root:
 
@@ -106,14 +106,24 @@ python -m pip install -r requirements.txt
 
 Edit `src/config.py` to define problem parameters such as:
 
-- Number of UAVs
 - Number of MCVs
 - Start location
 - Input data file (.mat)
 
+The UAV route and route breaks come from the input file. `POP_SIZE` and `MAX_GEN` configure the search budget. The existing genetic operator uses crossover and mutation probabilities of 1.0; the legacy `CROSS_PROB` and `MUT_PROB` constants are unused by this runner.
+
 ---
 
 ## 6. Running the Code
+
+Run a small reproducible smoke experiment first:
+
+```bash
+python -m src.main --seed 42 --population 4 --generations 1 --no-plots --output-dir results/smoke
+python -m unittest discover -s tests -v
+```
+
+`--instance`, `--population`, `--generations`, `--seed` and `--output-dir` override the defaults for one run. Use an even population of at least two. `--no-plots` skips plotting dependencies and figure generation. The runner writes a JSON summary containing the seed, input SHA-256, experiment parameters, selected objectives and constraints. Give each experiment its own output directory to retain results from different configurations.
 
 Run a single experiment from the project root:
 
