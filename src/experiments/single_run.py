@@ -1,6 +1,8 @@
 from __future__ import annotations
 import numpy as np
-import os
+import hashlib
+import json
+from pathlib import Path
 
 from src import config
 from src.io.mat import load_mat
@@ -8,9 +10,6 @@ from src.algorithms.selection import tournament_selection, environmental_selecti
 from src.algorithms.ga import genetic_operator
 from src.algorithms.obl import opposition_based_learning
 from src.decision.topsis import topsis_matlab
-from src.visualization.routes import (
-     plot_uav_route, plot_mcv_charging_detailed
-)
 
 from src.core.initialize import initialize_population
 from src.core.fitness import evaluate_objectives_constraints, compute_fitness
@@ -84,7 +83,19 @@ def _bounds_for_edges(route: np.ndarray,
 # Main experiment
 # =========================================================
 
-def run_experiment(seed: int):
+def run_experiment(
+    seed: int, *, instance: str | Path | None = None,
+    pop_size: int | None = None, generations: int | None = None,
+    output_dir: str | Path = "results", plots: bool = True,
+) -> dict:
+    pop_size = config.POP_SIZE if pop_size is None else pop_size
+    generations = config.MAX_GEN if generations is None else generations
+    if pop_size < 2 or pop_size % 2:
+        raise ValueError("Population size must be an even integer of at least two")
+    if generations < 0:
+        raise ValueError("Generations must be nonnegative")
+    instance = Path(config.INSTANCE if instance is None else instance)
+    instance_hash = hashlib.sha256(instance.read_bytes()).hexdigest()
     np.random.seed(seed)
     rng = np.random.default_rng(seed)
 
@@ -92,19 +103,15 @@ def run_experiment(seed: int):
     n_vehicle = int(config.N_VEHICLE)
 
 
-    pop_size = 200
-    generations = 200
     p_obl = 0.8
     t_charge_min, t_charge_max = 5.0, 30.0
 
-    instance = getattr(config, "INSTANCE", "data/point3.mat")
     data = load_mat(instance)
 
     points = np.asarray(data["point"], dtype=float)
     bestroute = np.asarray(data["bestroute"], dtype=int).ravel()
     bestbreak = np.asarray(data["bestbreak"], dtype=int).ravel()
     time_windows = np.asarray(data["time_windows"]) if "time_windows" in data else None
-    n_uav = len(bestbreak) + 1
 
     depot_id = points.shape[0] + 1
     route = _build_route(bestroute, bestbreak, depot_id)
@@ -181,10 +188,12 @@ def run_experiment(seed: int):
     if feasible.any():
         cand_pop = pop1[feasible]
         cand_obj = obj_final[feasible]
+        cand_con = con_final[feasible]
     else:
         k = int(np.argmin(fitness1))
         cand_pop = pop1[[k]]
         cand_obj = obj_final[[k]]
+        cand_con = con_final[[k]]
 
     obj_sel, idx, _ = topsis_matlab(cand_obj)
 
@@ -195,9 +204,29 @@ def run_experiment(seed: int):
     )
     print(log_line)
 
-    os.makedirs("results", exist_ok=True)
-    with open("results/best_objective.log", "a") as f:
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with (output_dir / "best_objective.log").open("a", encoding="utf-8") as f:
         f.write(log_line + "\n")
+
+    tag = f"seed{seed}_mcv{n_vehicle}"
+    summary = {
+        "seed": seed, "instance": str(instance), "instance_sha256": instance_hash,
+        "population_size": pop_size, "generations": generations,
+        "n_vehicle": n_vehicle, "depot": depot.tolist(),
+        "best_objective": obj_sel.tolist(),
+        "selected_constraints": cand_con[idx].tolist(),
+        "p_obl": p_obl,
+        "charging_time_bounds": [t_charge_min, t_charge_max],
+        "crossover_probability": 1.0, "mutation_probability": 1.0,
+    }
+    (output_dir / f"{tag}_summary.json").write_text(
+        json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    if not plots:
+        return summary
+
+    from src.visualization.routes import plot_uav_route, plot_mcv_charging_detailed
 
     # Visualization
     x_best = cand_pop[idx:idx + 1]
@@ -207,10 +236,9 @@ def run_experiment(seed: int):
         )
     )
 
-    tag = f"seed{seed}_mcv{n_vehicle}"
 
     plot_uav_route(points, route, depot,
-                   save_path=f"results/{tag}_uav_route.png")
+                   save_path=str(output_dir / f"{tag}_uav_route.png"))
 
 
     plot_mcv_charging_detailed(
@@ -219,8 +247,9 @@ def run_experiment(seed: int):
         depot,
         assign_info[0],
         title=f"MCV charging (seed={seed},  MCV={n_vehicle})",
-        save_path=f"results/{tag}_mcv_detail.png"
+        save_path=str(output_dir / f"{tag}_mcv_detail.png")
     )
+    return summary
 
 
 if __name__ == "__main__":
