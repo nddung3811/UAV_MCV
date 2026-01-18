@@ -85,3 +85,11 @@ These artifacts belong to the earlier solver. The current review corrected neare
 ## Scope and verification
 
 30 regression tests pass, including replayable feasible MOGA schedules for all three bundled inputs and an independent fixed-assignment feasibility probe. Review checks exercised budget/policy comparisons, multiple seeds, CLI overrides and headless plot generation. The full paper protocol and MATLAB numerical parity were not reproduced. Physical constants remain research assumptions; feasibility means compliance with the implemented model, not a deployment certificate. See [reproduction notes and corrections](docs/REPRODUCIBILITY.md).
+
+
+## Lightweight CI
+
+[Offline checks](.github/workflows/offline-ci.yml) run on the standard Ubuntu runner
+only while the repository is public. No deployments, API calls, model/data downloads,
+research training or artifact uploads are part of this job. Dependencies are installed
+before the tests. The workflow has read-only permissions, pinned actions and a timeout.
