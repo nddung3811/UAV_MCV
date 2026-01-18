@@ -16,6 +16,11 @@ def main():
     parser.add_argument(
         "--depot", type=float, nargs=2, default=config.START_POINT, metavar=("X", "Y")
     )
+    parser.add_argument(
+        "--mcv-start-policy",
+        choices=("prepositioned", "depot_at_zero"),
+        default=config.MCV_START_POLICY,
+    )
     args = parser.parse_args()
     run_experiment(
         seed=args.seed,
@@ -26,6 +31,7 @@ def main():
         plots=not args.no_plots,
         n_vehicle=args.vehicles,
         depot=args.depot,
+        mcv_start_policy=args.mcv_start_policy,
     )
 
 

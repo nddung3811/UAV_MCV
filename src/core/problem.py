@@ -19,6 +19,7 @@ class RoutingProblem:
     n_vehicle: int
     lower: np.ndarray
     upper: np.ndarray
+    mcv_start_policy: str = "prepositioned"
 
     @property
     def n_edges(self) -> int:
@@ -65,8 +66,14 @@ def _integer_vector(value, name):
 
 
 def load_problem(
-    path: str | Path, *, depot=(300.0, 300.0), n_vehicle=3
+    path: str | Path,
+    *,
+    depot=(300.0, 300.0),
+    n_vehicle=3,
+    mcv_start_policy="prepositioned",
 ) -> RoutingProblem:
+    if mcv_start_policy not in ("prepositioned", "depot_at_zero"):
+        raise ValueError("Unknown MCV start policy")
     if (
         isinstance(n_vehicle, bool)
         or not isinstance(n_vehicle, (int, np.integer))
@@ -110,4 +117,6 @@ def load_problem(
             )
     route = _build_route(nodes, breaks, len(points) + 1)
     lower, upper = _bounds_for_edges(route, points, depot, n_vehicle)
-    return RoutingProblem(points, route, windows, depot, int(n_vehicle), lower, upper)
+    return RoutingProblem(
+        points, route, windows, depot, int(n_vehicle), lower, upper, mcv_start_policy
+    )

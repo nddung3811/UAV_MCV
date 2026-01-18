@@ -53,6 +53,8 @@ class ProblemTests(unittest.TestCase):
                 load_problem(path)
 
     def test_invalid_vehicle_count_and_depot_fail_before_loading(self):
+        with self.assertRaisesRegex(ValueError, "start policy"):
+            load_problem("missing.mat", mcv_start_policy="unknown")
         for vehicles in (0, -1, 1.5, True):
             with self.subTest(vehicles=vehicles), self.assertRaises(ValueError):
                 load_problem("missing.mat", n_vehicle=vehicles)

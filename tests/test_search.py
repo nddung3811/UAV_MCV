@@ -53,6 +53,7 @@ class SearchTests(unittest.TestCase):
         state = np.random.get_state()
         with (
             patch.object(config, "N_VEHICLE", 99),
+            patch.object(config, "MCV_START_POLICY", "invalid"),
             patch.object(config, "START_POINT", (1e6, 1e6)),
         ):
             second = optimize(problem, seed=7, pop_size=4, generations=1)

@@ -28,9 +28,15 @@ def split_edges_by_uav(n_edges: int, n_uav: int) -> list[tuple[int, int]]:
 # Objective & constraint evaluation
 # =========================================================
 
-def _mcv_schedule_violation(points, starts, ends, depot, speed):
-    """Travel-time deficits, including departure from the depot and overlaps."""
-    first = max(float(np.linalg.norm(points[0] - depot)) / speed - starts[0], 0.0)
+def _mcv_schedule_violation(
+    points, starts, ends, depot, speed, *, start_policy="prepositioned"
+):
+    """Travel deficits under an explicit first-appointment positioning assumption."""
+    if start_policy not in ("prepositioned", "depot_at_zero"):
+        raise ValueError("Unknown MCV start policy")
+    first = 0.0
+    if start_policy == "depot_at_zero":
+        first = max(float(np.linalg.norm(points[0] - depot)) / speed - starts[0], 0.0)
     travel_time = np.linalg.norm(points[1:] - points[:-1], axis=1) / speed
     available_time = starts[1:] - ends[:-1]
     return float(first + np.maximum(travel_time - available_time, 0.0).sum())
@@ -44,6 +50,7 @@ def evaluate_objectives_constraints(
     points: np.ndarray,         # (n_point, 2), without depot
     time_windows: np.ndarray | None,
     *, n_vehicle: int | None = None, depot: np.ndarray | None = None,
+    mcv_start_policy: str | None = None,
 ):
     """
     Objective & constraint evaluation for UAV–MCV cooperation.
@@ -53,6 +60,10 @@ def evaluate_objectives_constraints(
     n_points = points.shape[0]
     n_vehicle = int(config.N_VEHICLE if n_vehicle is None else n_vehicle)
     depot = np.asarray(config.START_POINT if depot is None else depot, dtype=float)
+    if mcv_start_policy is None:
+        mcv_start_policy = config.MCV_START_POLICY
+    if mcv_start_policy not in ("prepositioned", "depot_at_zero"):
+        raise ValueError("Unknown MCV start policy")
 
     # ---------------- Physical parameters ----------------
     uav_capacity = 200.0
@@ -218,7 +229,7 @@ def evaluate_objectives_constraints(
             vehicle_times.append(dist / vehicle_speed)
 
             vehicle_constraints[k - 1] = _mcv_schedule_violation(
-                pts, t_start, t_end, depot, vehicle_speed
+                pts, t_start, t_end, depot, vehicle_speed, start_policy=mcv_start_policy
             )
 
             sorted_pts.extend(pts.tolist())

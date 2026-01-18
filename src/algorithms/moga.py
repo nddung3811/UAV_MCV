@@ -46,7 +46,11 @@ def optimize(
     n_edges = problem.n_edges
     lower, upper = problem.lower, problem.upper
     route, points, time_windows = problem.route, problem.points, problem.time_windows
-    evaluation_options = {"depot": problem.depot, "n_vehicle": problem.n_vehicle}
+    evaluation_options = {
+        "depot": problem.depot,
+        "n_vehicle": problem.n_vehicle,
+        "mcv_start_policy": problem.mcv_start_policy,
+    }
     # Initialization
     rng = np.random.default_rng(seed)
     pop1 = initialize_population(pop_size, n_edges, lower, upper, rng)
