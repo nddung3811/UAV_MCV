@@ -1,168 +1,87 @@
-# MOGA-OBL for UAV–MCV Cooperative Routing
+# MCV–UAV Cooperative Routing
 
-This repository implements a **Multi-Objective Genetic Algorithm with Opposition-Based Learning (MOGA-OBL)**
-for a **UAV–MCV cooperative routing and charging problem**.
+**Multi-objective genetic search with opposition-based learning for UAV charging schedules and mobile charging vehicle assignment.**
 
-The code is a clean Python refactor of an original MATLAB-based implementation,
-with **no change to the underlying optimization logic**.
+A local Python research implementation of MOGA-OBL. The UAV visit order and route breaks are fixed by each input instance; the search chooses MCV assignments, charging positions along route edges, and charging durations.
 
----
+[Quick start](#quick-start) · [Architecture](#architecture) · [Reproduction and model](docs/REPRODUCIBILITY.md) · [Data and publication scope](docs/DATA_AND_PUBLICATION.md)
 
-[Run the Python implementation](#6-running-the-code) · [Benchmark summary](results/IGD/igd_vs_matlab_all_instances.csv)
+## What the solver does
 
-## Experiment results
+- Evolves two interacting populations of mixed discrete/continuous chromosomes.
+- Uses tournament selection, genetic crossover/mutation, opposition-based learning and SPEA2-style environmental selection.
+- Minimizes operating cost and lateness against point deadlines. Battery and MCV scheduling violations are handled separately by constraint-dominated fitness.
+- Selects a feasible Pareto candidate using TOPSIS. If none is feasible, it returns a clearly marked least-violation fallback.
 
-The repository includes 21 runs for each of six instances. The summary reports the best, mean and standard deviation of inverted generational distance (IGD) per instance. Lower IGD indicates closer agreement with the reference front used for that instance.
+This is a constrained optimization project. It does not learn a policy or optimize the UAV visit order.
 
-[IGD summary](results/IGD/igd_vs_matlab_all_instances.csv) · [All Pareto plots](results/pareto_plots)
+## Quick start
 
-![Pareto plot for instance 1](results/pareto_plots/instance_1_pareto.png)
+Validated with **CPython 3.12.10 on Windows**. From the repository root:
 
-
-## 1. Problem Overview
-
-The problem considers:
-
-- **UAV (Unmanned Aerial Vehicle)** performing a reconnaissance route over a set of points.
-- **MCVs (Mobile Charging Vehicles)** that travel on the ground to charge the UAV at selected locations.
-- The UAV route is **fixed**.
-- Decision variables determine:
-  - Which MCV (if any) charges the UAV on each route edge.
-  - The charging location along the edge.
-  - The charging duration.
-
-### Objectives (minimization)
-
-1. **Total operational cost**
-2. **Time window violation** (if applicable)
-
-### Constraints
-
-- UAV battery capacity limits
-- MCV travel feasibility
-- Charging time and energy limits
-
----
-
-## 2. Algorithm: MOGA-OBL
-
-The solution is based on:
-
-- Multi-Objective Genetic Algorithm (MOGA)
-- Opposition-Based Learning (OBL)
-- Tournament selection
-- Environmental selection (SPEA2-style fitness)
-- TOPSIS-based decision making
-
----
-
-## 3. Project Structure
-
-```
-src/
-├─ algorithms/
-│  ├─ ga.py
-│  ├─ obl.py
-│  └─ selection.py
-│
-├─ core/
-│  ├─ fitness.py
-│  └─ initialize.py
-│
-├─ decision/
-│  └─ topsis.py
-│
-├─ experiments/
-│  └─ single_run.py
-│
-├─ io/
-│  └─ mat.py
-│
-├─ visualization/
-│  ├─ pf.py
-│  └─ routes.py
-│
-├─ config.py
-└─ main.py
-```
-
----
-
-## 4. Installation
-
-### Requirements
-
-- Python 3.10+
-
-Install all dependencies used by the runner and analysis scripts from the repository root:
-
-```bash
-python -m pip install -r requirements.txt
-```
-
----
-
-## 5. Configuration
-
-Edit `src/config.py` to define problem parameters such as:
-
-- Number of MCVs
-- Start location
-- Input data file (.mat)
-
-The UAV route and route breaks come from the input file. `POP_SIZE` and `MAX_GEN` configure the search budget. The existing genetic operator uses crossover and mutation probabilities of 1.0; the legacy `CROSS_PROB` and `MUT_PROB` constants are unused by this runner.
-
----
-
-## 6. Running the Code
-
-Run a small reproducible smoke experiment first:
-
-```bash
-python -m src.main --seed 42 --population 4 --generations 1 --no-plots --output-dir results/smoke
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-lock.txt
 python -m unittest discover -s tests -v
+python -m src.main --seed 42 --population 8 --generations 3 --no-plots --output-dir results/smoke
 ```
 
-`--instance`, `--population`, `--generations`, `--seed` and `--output-dir` override the defaults for one run. Use an even population of at least two. `--no-plots` skips plotting dependencies and figure generation. The runner writes a JSON summary containing the seed, input SHA-256, experiment parameters, selected objectives and constraints. Give each experiment its own output directory to retain results from different configurations.
+On macOS/Linux, activate with `source .venv/bin/activate`; those platforms have not been verified in this review. `requirements.txt` records dependency ranges and `requirements-lock.txt` records the tested environment. No API keys, external service or data download are required.
 
-Run a single experiment from the project root:
+Use an even population of at least two. A small smoke budget validates execution, not convergence or feasibility. The nine review runs (three instances × three seeds, population 8, three generations) produced finite outputs but **did not find feasible solutions**. Check `selected_feasible` and `selected_constraints` before interpreting an objective vector.
 
-```
-python -m src.main
-```
+To generate figures, omit `--no-plots`. For a headless machine, set `MPLBACKEND=Agg`. Per-run overrides include:
 
-or
-
-```
-python -m src.experiments.single_run
+```bash
+python -m src.main --instance data/point4.mat --vehicles 2 --depot 250 250 --seed 7 --population 8 --generations 3 --output-dir results/point4_seed7
 ```
 
----
+## Architecture
 
-## 7. Output
+```mermaid
+flowchart LR
+    A[CLI / run settings] --> B[Validated RoutingProblem]
+    B --> C[MOGA-OBL solver with local RNG]
+    C --> D[Constraint-aware Pareto and TOPSIS selection]
+    D --> E[JSON / numeric NPZ / optional plots]
+    F[Legacy objective archives] --> G[Shared IGD and reporting]
+```
 
-Results are saved in the `results/` directory, including:
+| Module | Responsibility |
+| --- | --- |
+| `src/core/problem.py` | MAT schema, route validation and chromosome bounds |
+| `src/core/fitness.py` | Physical objective/constraint evaluation and fitness assignment |
+| `src/algorithms/moga.py` | Search loop and final candidate selection; no file or plotting I/O |
+| `src/algorithms/{ga,obl,selection}.py` | Variation, opposition and environmental selection |
+| `src/experiments/single_run.py` | Input hashing, solver invocation and artifact writing |
+| `src/analysis/` | Shared IGD definition, safe archive loading and historical reports |
+| `src/visualization/` | Route and Pareto figures |
+| `tests/` | Input, selection, physical model, reproducibility and analysis regressions |
 
-- Best objective values
-- UAV route plots
-- MCV charging route plots
-- Pareto front visualization
+The normal runner passes depot and MCV count explicitly. Configuration defaults remain available to legacy callers. Each search uses its own NumPy generator and does not reseed the process-wide RNG.
 
----
+## Inputs and outputs
 
-## 8. Reproducibility
+The three runnable legacy MAT inputs contain 10, 20 and 30 planar points, fixed 1-based routes, route breaks and per-point deadlines. Their original generator and publication linkage are not established here; see [data scope](docs/DATA_AND_PUBLICATION.md). There is no machine-learning train/test split.
 
-Use the configured random seed, input instance, and dependency versions when reproducing an experiment. Compare IGD values as recorded for each instance and its own reference front.
+New runs write to ignored `results/` directories:
 
----
+| Artifact | Contents |
+| --- | --- |
+| `seed*_mcv*_summary.json` | Seed, input SHA-256, settings, selected objectives, constraints and feasibility |
+| `seed*_mcv*_front.npz` | Final first-population chromosomes, objectives, constraints and candidate indices |
+| `best_objective.log` | Append-only compact run log |
+| `*_uav_route.png`, `*_mcv_detail.png` | Optional selected-solution figures |
 
-## 9. Algorithm Name
+Use a separate output directory for each instance/configuration. Reusing the same seed/MCV tag overwrites its JSON, NPZ and figures. This runner does not resume an interrupted search.
 
-**MOGA-OBL**
-(Multi-Objective Genetic Algorithm with Opposition-Based Learning)
+## Historical experiment artifacts
 
----
+The tracked `results/instance_1`–`instance_6` archives contain 21 objective fronts each, with [historical IGD summaries](results/IGD/igd_vs_matlab_all_instances.csv) and [Pareto plots](results/pareto_plots). The shared IGD implementation reproduced all six stored summaries, using their supplied MATLAB references, normalization and sample standard deviation.
 
-## 10. License
+These artifacts belong to the earlier solver. The current review corrected nearest-neighbor truncation, inactive charging costs, MCV timing constraints and final feasibility selection. **Historical objective fronts are not results of the corrected solver**, and their six-instance mapping to the three runnable MAT files is not established. They are not evidence of superiority over a paper baseline or a known true Pareto front.
 
-For academic and research use.
+## Scope and verification
+
+22 regression tests pass. Review checks also exercised nine bounded runs, CLI overrides and headless plot generation. Full search experiments and MATLAB numerical parity were not rerun. Physical constants remain research assumptions; feasibility means compliance with the implemented model, not a deployment certificate. See [reproduction notes and corrections](docs/REPRODUCIBILITY.md).

@@ -19,3 +19,17 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local experiments and private configuration (tracked legacy results are retained).
+/results/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+.pytest_cache/
+.ruff_cache/

@@ -2,13 +2,10 @@ from __future__ import annotations
 import os
 import numpy as np
 import pandas as pd
-from scipy.spatial.distance import cdist
+from src.analysis.metrics import igd, summarize_igd
 from scipy.io import loadmat
+from src.analysis.runs import load_runs
 
-
-def igd(pop_obj: np.ndarray, pf: np.ndarray) -> float:
-    D = cdist(pf, pop_obj)
-    return float(D.min(axis=1).mean())
 
 
 def export_igd_matlab(
@@ -32,13 +29,8 @@ def export_igd_matlab(
     inst_dir = os.path.join(results_root, f"instance_{instance_id}")
     rows = []
 
-    for fname in sorted(os.listdir(inst_dir)):
-        if not fname.endswith(".npz"):
-            continue
-        seed = int(fname.split("_")[1].split(".")[0])
-        data = np.load(os.path.join(inst_dir, fname))
-
-        pop = np.asarray(data["pareto_obj"], dtype=float)
+    for fname, pop in load_runs(inst_dir):
+        seed = int(fname.removeprefix("run_").removesuffix(".npz"))
         pop_n = (pop - min1) / rng
 
         val = igd(pop_n, pf_ref)
@@ -54,12 +46,13 @@ def export_igd_matlab(
         index=False
     )
 
+    best, mean, std, count = summarize_igd(df["igd"].to_numpy())
     summary = {
         "instance": instance_id,
-        "best_igd": df["igd"].min(),
-        "mean_igd": df["igd"].mean(),
-        "std_igd": df["igd"].std(),
-        "num_runs": len(df),
+        "best_igd": best,
+        "mean_igd": mean,
+        "std_igd": std,
+        "num_runs": count,
     }
 
     pd.DataFrame([summary]).to_csv(

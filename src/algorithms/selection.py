@@ -32,7 +32,7 @@ def _truncation(objectives: np.ndarray, remove_count: int) -> np.ndarray:
     while removed.sum() < remove_count:
         remaining = np.where(~removed)[0]
         sorted_dist = np.sort(distance[remaining][:, remaining], axis=1)
-        worst = np.lexsort(sorted_dist.T)[0]
+        worst = np.lexsort(sorted_dist.T[::-1])[0]
         removed[remaining[worst]] = True
 
     return removed
